@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearing Test</title>
+<meta name="description" content="Listening check from Hearing Range Remapper (alpha 0.1.27). Produces a profile to send back.">
+<style>
+/* tokens and styles copied from Hearing Range Remapper alpha 0.1.27 (light + dark) */
+:root{--bg:#f2f2f7;--card:#ffffff;--ink:#1c1c1e;--mute:#6e6e73;--line:#d8d8de;--fill:#e9e9ee;--acc:#0a63c9;
+ --good:#248a3d;--warn:#b25000;--bad:#d70015;--radius:14px;--shadow:0 1px 2px rgba(0,0,0,.06),0 2px 10px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#000000;--card:#1c1c1e;--ink:#f2f2f7;--mute:#a1a1a6;--line:#38383a;--fill:#2c2c2e;--acc:#409cff;
+ --good:#30d158;--warn:#ffb340;--bad:#ff6961;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:860px;margin:0 auto;padding:16px 16px 72px}
+h1{font-size:1.35rem;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}h2{font-size:1.25rem;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+p.lead{color:var(--mute);margin:0 0 16px}
+section{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:0 0 18px}
+.note{color:var(--mute);font-size:.88rem}
+button{font:inherit;min-height:44px;padding:8px 14px;border-radius:12px;border:0;background:var(--fill);color:var(--ink);font-weight:600;cursor:pointer;transition:filter .15s,background .15s}
+button:hover{filter:brightness(.97)}button:active{filter:brightness(.92)}
+button.primary{background:var(--acc);color:#fff}
+button.on{outline:2px solid var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select{min-height:44px;font:inherit;color:var(--ink);background:var(--fill);border:0;border-radius:10px;padding:6px 10px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:.95rem}
+.r-clear{color:var(--good)}.r-faint{color:var(--warn)}.r-none{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.bandbtns button{padding:5px 9px;font-size:.9rem;min-height:40px}
+.bandbtns button.on{outline:0;box-shadow:inset 0 0 0 2px currentColor}
+.fboost{margin-top:6px}.fboost label{display:flex;align-items:center;gap:8px;font-size:.85rem}
+.fbtrack{position:relative;flex:1;min-width:120px;max-width:260px;display:block;padding-bottom:4px}
+.fbtrack input{width:100%;margin:0;display:block}
+.fticks{position:absolute;left:8px;right:8px;bottom:2px;height:8px;pointer-events:none;
+ background:repeating-linear-gradient(90deg,var(--mute) 0 1px,transparent 1px calc(100%/9)) left bottom/100% 4px no-repeat,
+ repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px calc(100%/3)) left bottom/100% 8px no-repeat}
+.fticks::after{content:"";position:absolute;right:-1px;bottom:0;width:2px;height:8px;background:var(--ink)}
+.fboost output{min-width:52px;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;-webkit-appearance:none;background:transparent;height:44px;margin:0;cursor:pointer;
+ --fill:50%;width:100%;min-width:80px;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;
+ background:linear-gradient(to right,var(--acc) 0 var(--fill),var(--line) var(--fill) 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;
+ background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.08)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.steps{margin:4px 0 12px;padding-left:20px}.steps li{margin:3px 0}
+.warn{border-left:4px solid var(--warn);background:var(--fill);padding:8px 12px;border-radius:8px;margin:10px 0}
+textarea{width:100%;min-height:140px;font:.82rem/1.4 ui-monospace,monospace;color:var(--ink);background:var(--fill);border:0;border-radius:10px;padding:10px;resize:vertical}
+</style>
+</head>
+<body>
+<main>
+<h1>Hearing test</h1>
+<p class="lead">A listening check, not a medical test.</p>
+
+<section id="instructions">
+<h2>How to take it</h2>
+<ol class="steps">
+<li>Use headphones.</li>
+<li>If possible, take the test without hearing aids in (and later listen to the processed tracks without them too).</li>
+<li>Play 1 kHz first and set your device volume so it is comfortable: quiet but clear.</li>
+<li>Play each band and rate it: Clearly, Faintly or Can't hear. Every band starts as "Can't hear".</li>
+<li>For a Faintly band, raise its Boost while it plays until it sounds close to the other bands, but never louder. If in doubt, set it slightly lower, while it is still very clearly audible.</li>
+</ol>
+<p class="warn"><b>Note:</b> the lowest bass bands may not be reproducible on all equipment. Small speakers and earbuds may play nothing there, so "Can't hear" in those bands may be the device, not your hearing.</p>
+</section>
+
+<section id="test">
+<h2>Hearing check</h2>
+<div class="row"><label>Bands <select id="bandSet" aria-label="Number of hearing-check bands"><option value="5">5 · every 2 octaves</option><option value="10">10 · octaves</option><option value="14">14 · audiogram + extended (default)</option><option value="19">19 · half-octaves</option><option value="30">30 · third-octaves</option></select></label><span class="note">More bands = more accurate correction</span></div>
+<table id="bandTable"><thead><tr><th>Band</th><th></th><th>How do you hear it?</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section id="result">
+<h2>Your result</h2>
+<p>Send this text to whoever asked you to take the test.</p>
+<textarea id="profileJson" readonly aria-label="Hearing test result (JSON)"></textarea>
+<div class="row"><button class="primary" id="copyBtn">Copy</button><span class="note" id="copyMsg" role="status"></span></div>
+</section>
+</main>
+<script>
+// ---- copied from Hearing Range Remapper alpha 0.1.27 (hearing check only) ----
+const BAND_SETS={
+ 5:[63,250,1000,4000,16000],
+ 10:[31.5,63,125,250,500,1000,2000,4000,8000,16000],
+ 14:[31,63,125,250,500,1000,2000,3000,4000,6000,8000,10000,12500,16000],
+ 19:[31.5,45,63,90,125,180,250,355,500,710,1000,1400,2000,2800,4000,5600,8000,11200,16000],
+ 30:[25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000]};
+const BAND_SET_DEFAULT=14;
+// rough equal-loudness offsets (dB), same table as the app
+const COMP={31:24,63:16,125:12,250:6,500:2,1000:0,2000:-2,3000:-3,4000:-2,6000:3,8000:6,10000:8,12500:10,16000:14};
+const COMP_F=Object.keys(COMP).map(Number).sort((a,b)=>a-b);
+function compFor(f){if(f<=COMP_F[0])return COMP[COMP_F[0]];const last=COMP_F[COMP_F.length-1];if(f>=last)return COMP[last];
+ let i=0;while(COMP_F[i+1]<f)i++;const a=COMP_F[i],b=COMP_F[i+1],t=Math.log(f/a)/Math.log(b/a);return COMP[a]+(COMP[b]-COMP[a])*t}
+
+// answers persist under this page's own key
+const STORE_KEY='hearing-test';
+let S=(()=>{const d={bandSet:BAND_SET_DEFAULT,ratings:{},faintBoost:{}};
+ try{const s=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');return{bandSet:BAND_SETS[s.bandSet]?s.bandSet:d.bandSet,ratings:s.ratings||{},faintBoost:s.faintBoost||{}}}catch(e){return d}})();
+let BANDS=BAND_SETS[S.bandSet];
+function save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(S))}catch(e){}updateJson()}
+
+// iOS Safari: play through the silent switch, like a media player
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+
+// master limiter worklet (same 'peak-limiter' as the app; ceiling -1 dB, release fast 60 ms, lookahead 5 ms)
+const WORKLET_SRC=`registerProcessor('peak-limiter',class extends AudioWorkletProcessor{constructor(o){super();
+  this.P=Object.assign({ceilingDb:-1,enabled:true,releaseMs:60,lookMs:5},o&&o.processorOptions);
+  this.port.onmessage=e=>Object.assign(this.P,e.data);
+  const L=this.L=Math.max(1,Math.round(this.P.lookMs*sampleRate/1000));
+  this.hold=new Float32Array(L+1).fill(1);this.box=new Float32Array(L).fill(1);this.sum=L;this.e=1;this.t=0;
+  this.dl=[new Float32Array(L+1),new Float32Array(L+1)];this.minG=1;this.cnt=0}
+ process(ins,outs){const i=ins[0],o=outs[0],L=this.L,P=this.P,c=Math.pow(10,P.ceilingDb/20);
+  const a=Math.exp(-1/(Math.max(1,P.releaseMs)*sampleRate/1000));
+  const nOut=o.length,n=o[0].length,x0=i[0],x1=i[1]||i[0];
+  for(let k=0;k<n;k++){const v0=x0?x0[k]:0,v1=x1?x1[k]:0,pk=Math.max(Math.abs(v0),Math.abs(v1));
+   const r=P.enabled&&pk>c?c/pk:1,t=this.t;
+   this.hold[t%(L+1)]=r;let h=1;for(let j=0;j<=L;j++)if(this.hold[j]<h)h=this.hold[j];
+   this.e=h<this.e?h:this.e+(h-this.e)*(1-a);
+   const bi=t%L;this.sum+=this.e-this.box[bi];this.box[bi]=this.e;const g=Math.min(1,this.sum/L);
+   const di=t%(L+1),dj=(t+1)%(L+1);this.dl[0][di]=v0;this.dl[1][di]=v1;
+   const y0=this.dl[0][dj]*g,y1=this.dl[1][dj]*g;
+   o[0][k]=y0;if(nOut>1)o[1][k]=y1;for(let ch=2;ch<nOut;ch++)o[ch][k]=y0;
+   if(g<this.minG)this.minG=g;this.t=t+1}
+  return true}});`;
+const WORKLET_URL=URL.createObjectURL(new Blob([WORKLET_SRC],{type:'application/javascript'}));
+const workletLoads=new WeakMap();
+function ensureWorklet(c){if(!workletLoads.has(c))workletLoads.set(c,c.audioWorklet.addModule(WORKLET_URL));return workletLoads.get(c)}
+const limSettings=()=>({ceilingDb:-1,enabled:true,releaseMs:60,lookMs:5});
+// same output chain as the app at default settings: master gain (volume booster 0 dB) -> limiter -> speakers.
+// Until the limiter worklet has loaded, a DynamicsCompressor stands in (as in the app).
+let ctx,master,limNode=null;
+function ac(){if(!ctx){ctx=new AudioContext({latencyHint:0.05});
+  master=ctx.createGain();master.gain.value=1;const out=ctx.createGain();out.connect(ctx.destination);
+  const fb=ctx.createDynamicsCompressor();fb.threshold.value=-2;fb.knee.value=0;fb.ratio.value=20;fb.attack.value=.002;fb.release.value=.1;
+  master.connect(fb).connect(out);const c=ctx;
+  ensureWorklet(c).then(()=>{if(c!==ctx)return;const n=new AudioWorkletNode(c,'peak-limiter',{processorOptions:limSettings()});
+   master.disconnect(fb);fb.disconnect();master.connect(n).connect(out);limNode=n}).catch(()=>{})}
+ if(ctx.state==='suspended')ctx.resume();return ctx}
+
+// ---- pink noise ----
+let pinkBuf;
+function pink(c){if(pinkBuf&&pinkBuf.sampleRate===c.sampleRate)return pinkBuf;
+ const n=c.sampleRate*2,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+ for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}
+ return pinkBuf=b}
+let testNodes;const bandBufs={};
+// each band: filtered pink noise normalised to -30 dBFS RMS
+async function bandBuf(f,sr){if(bandBufs[f])return bandBufs[f];
+ const oc=new OfflineAudioContext(1,sr*2,sr),s=oc.createBufferSource();s.buffer=pink(oc);s.loop=true;
+ let n=s;for(let i=0;i<2;i++){const bp=oc.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=4.3;n.connect(bp);n=bp}
+ n.connect(oc.destination);s.start();const b=await oc.startRendering(),d=b.getChannelData(0);
+ let r=0;for(let i=sr/2;i<d.length;i++)r+=d[i]*d[i];r=Math.sqrt(r/(d.length-sr/2));
+ const k=Math.pow(10,-30/20)/r;for(let i=0;i<d.length;i++)d[i]*=k;
+ return bandBufs[f]=b}
+// a band plays for BAND_PLAY_SECONDS; Play on the playing band stops it; playing another band or leaving the page stops it
+const BAND_PLAY_SECONDS=20;let testBand=null,testGain=null;
+const bandGain=f=>Math.pow(10,(compFor(f)+(rating(f)==='faint'?faintBoost(f):0))/20);
+async function playBand(f){const again=testBand===f;stopBand();if(again)return;testBand=f;markPlaying();
+ const c=ac(),buf=await bandBuf(f,c.sampleRate);if(testBand!==f)return;
+ const s=c.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=.5;s.loopEnd=2;
+ const g=c.createGain(),t=c.currentTime,lvl=bandGain(f),end=t+BAND_PLAY_SECONDS;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl,t+.05);
+ g.connect(master);s.connect(g);s.start(t,.5);s.stop(end);testNodes=s;testGain=g;
+ s.onended=()=>{if(testNodes===s){testNodes=null;testGain=null;testBand=null;markPlaying()}}}
+function stopBand(){const n=testNodes,g=testGain;testNodes=null;testGain=null;testBand=null;
+ try{if(g&&n){const t=ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.04);n.stop(t+.05)}else if(n)n.stop()}catch(e){}
+ markPlaying()}
+function updateBandGain(f){if(testBand===f&&testGain)testGain.gain.setTargetAtTime(bandGain(f),ctx.currentTime,.02)}
+function markPlaying(){for(const b of document.querySelectorAll('#bandTable [data-play]')){const on=+b.dataset.play===testBand;b.textContent=on?'■ Stop':'▶ Play';b.classList.toggle('on',on)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBand()});
+window.addEventListener('pagehide',()=>stopBand());
+
+const tb=document.querySelector('#bandTable tbody');
+function fmt(f){return f>=1000?(f/1000)+' kHz':f+' Hz'}
+const rating=f=>S.ratings[f]||'none';
+const FAINT_BOOST_DEFAULT=3,FAINT_BOOST_MAX=9;
+const faintBoost=f=>S.faintBoost&&S.faintBoost[f]!=null?S.faintBoost[f]:FAINT_BOOST_DEFAULT;
+function fillRange(r){const min=+r.min||0,max=r.max===''?100:+r.max,v=+r.value;r.style.setProperty('--fill',(max>min?(v-min)/(max-min)*100:0)+'%')}
+function renderBands(){tb.innerHTML='';for(const f of BANDS){const r=rating(f);const tr=document.createElement('tr');
+ tr.innerHTML=`<td>${fmt(f)}</td><td><button data-play="${f}">▶ Play</button></td><td class="bandbtns">`+
+ [['clear','Clearly'],['faint','Faintly'],['none',"Can't hear"]].map(([k,l])=>`<button data-f="${f}" data-r="${k}" class="${r===k?'on r-'+k:''}">${l}</button>`).join(' ')+
+ (r==='faint'?`<div class="fboost"><label><span>Boost</span><span class="fbtrack"><input type="range" data-fboost="${f}" min="0" max="${FAINT_BOOST_MAX}" step="0.5" value="${faintBoost(f)}" aria-label="${fmt(f)} boost in dB"><span class="fticks" aria-hidden="true"></span></span><output>+${faintBoost(f)} dB</output></label></div>`:'')+
+ '</td>';tb.appendChild(tr)}markPlaying();for(const r of tb.querySelectorAll('input[type=range]'))fillRange(r)}
+tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.play)return playBand(+b.dataset.play);
+ const f=+b.dataset.f;S.ratings[f]=b.dataset.r;save();renderBands();updateBandGain(f)});
+tb.addEventListener('input',e=>{const el=e.target.closest('[data-fboost]');if(!el)return;const f=+el.dataset.fboost;fillRange(el);
+ S.faintBoost=Object.assign({},S.faintBoost,{[f]:+el.value});el.closest('label').querySelector('output').textContent='+'+(+el.value)+' dB';save();updateBandGain(f)});
+
+// band set switch: each new band takes the answer and Faintly boost of the nearest old band (log distance), as in the app
+function setBandSet(n,remap){const next=BAND_SETS[n];if(!next)return;const old=BANDS;n=+n;
+ if(remap&&old!==next){const near=f=>old.reduce((a,b)=>Math.abs(Math.log(b/f))<Math.abs(Math.log(a/f))?b:a);
+  const r={},fb={};for(const f of next){const o=near(f);if(S.ratings[o]!=null)r[f]=S.ratings[o];if(S.faintBoost&&S.faintBoost[o]!=null)fb[f]=S.faintBoost[o]}
+  S.ratings=r;S.faintBoost=fb}
+ stopBand();BANDS=next;S.bandSet=n;document.getElementById('bandSet').value=String(n);renderBands();save()}
+document.getElementById('bandSet').value=String(S.bandSet);
+document.getElementById('bandSet').onchange=e=>setBandSet(+e.target.value,true);
+
+// ---- result JSON (Hearing Range Remapper profile format; loads with its Load button) ----
+const out=document.getElementById('profileJson'),copyMsg=document.getElementById('copyMsg');
+function updateJson(){out.value=JSON.stringify({app:'hearing-range-remapper',version:1,name:'hearing-test',saved:new Date().toISOString(),
+ settings:{bandSet:S.bandSet,ratings:S.ratings,faintBoost:S.faintBoost}});copyMsg.textContent=''}
+document.getElementById('copyBtn').onclick=async()=>{
+ try{await navigator.clipboard.writeText(out.value);copyMsg.textContent='Copied'}
+ catch(e){out.focus();out.select();try{document.execCommand('copy');copyMsg.textContent='Copied'}catch(e2){copyMsg.textContent='Selected: press Ctrl+C / Cmd+C to copy'}}};
+
+renderBands();updateJson();
+</script>
+</body>
+</html>
