@@ -12,6 +12,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#000000;--card:#1c1c1e;--ink:#f2f2f7;--mute:#a1a1a6;--line:#38383a;--fill:#2c2c2e;--acc:#409cff;
  --good:#30d158;--warn:#ffb340;--bad:#ff6961;--shadow:none}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:860px;margin:0 auto;padding:16px 16px 72px}
 h1{font-size:1.35rem;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}h2{font-size:1.25rem;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
@@ -64,12 +65,15 @@ textarea{width:100%;min-height:140px;font:.82rem/1.4 ui-monospace,monospace;colo
 <li>Play 1 kHz first and set your device volume so it is comfortable: quiet but clear.</li>
 <li>Play each band and rate it: Clearly, Faintly or Can't hear. Every band starts as "Can't hear".</li>
 <li>For a Faintly band, raise its Boost while it plays until it sounds close to the other bands, but never louder. If in doubt, set it slightly lower, while it is still very clearly audible.</li>
+<li>In Separate ears mode, test each ear: Left, then Right. Headphones are required for this mode.</li>
 </ol>
 <p class="warn"><b>Note:</b> the lowest bass bands may not be reproducible on all equipment. Small speakers and earbuds may play nothing there, so "Can't hear" in those bands may be the device, not your hearing.</p>
 </section>
 
 <section id="test">
 <h2>Hearing check</h2>
+<div class="row" role="group" aria-label="Ear mode"><button data-mode="both">Both ears</button><button data-mode="separate">Separate ears</button></div>
+<div class="row" id="earRow" role="group" aria-label="Ear being tested" hidden><button data-ear="left">Left</button><button data-ear="right">Right</button></div>
 <div class="row"><label>Bands <select id="bandSet" aria-label="Number of hearing-check bands"><option value="5">5 · every 2 octaves</option><option value="10">10 · octaves</option><option value="14">14 · audiogram + extended (default)</option><option value="19">19 · half-octaves</option><option value="30">30 · third-octaves</option></select></label><span class="note">More bands = more accurate correction</span></div>
 <table id="bandTable"><thead><tr><th>Band</th><th></th><th>How do you hear it?</th></tr></thead><tbody></tbody></table>
 </section>
@@ -98,10 +102,15 @@ function compFor(f){if(f<=COMP_F[0])return COMP[COMP_F[0]];const last=COMP_F[COM
 
 // answers persist under this page's own key
 const STORE_KEY='hearing-test';
-let S=(()=>{const d={bandSet:BAND_SET_DEFAULT,ratings:{},faintBoost:{}};
- try{const s=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');return{bandSet:BAND_SETS[s.bandSet]?s.bandSet:d.bandSet,ratings:s.ratings||{},faintBoost:s.faintBoost||{}}}catch(e){return d}})();
+// stored shape: {bandSet,ratings,faintBoost} (Both ears answers) + earMode ('both'|'separate'), ear ('left'|'right'), ears:{left:{..},right:{..}}
+const earAnswers=s=>({bandSet:s&&BAND_SETS[s.bandSet]?s.bandSet:BAND_SET_DEFAULT,ratings:Object.assign({},s&&s.ratings),faintBoost:Object.assign({},s&&s.faintBoost)});
+const STORED=(()=>{let s={};try{s=JSON.parse(localStorage.getItem(STORE_KEY)||'{}')||{}}catch(e){}
+ const e=s.ears||{};return{earMode:s.earMode==='separate'?'separate':'both',ear:s.ear==='right'?'right':'left',
+  both:earAnswers(s),left:earAnswers(e.left||s),right:earAnswers(e.right||s)}})();
+// S = answers currently shown: Both ears, or the selected ear in Separate ears
+let S=STORED.earMode==='separate'?STORED[STORED.ear]:STORED.both;
 let BANDS=BAND_SETS[S.bandSet];
-function save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(S))}catch(e){}updateJson()}
+function save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(Object.assign({},STORED.both,{earMode:STORED.earMode,ear:STORED.ear,ears:{left:STORED.left,right:STORED.right}})))}catch(e){}updateJson()}
 
 // iOS Safari: play through the silent switch, like a media player
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
@@ -164,7 +173,9 @@ async function playBand(f){const again=testBand===f;stopBand();if(again)return;t
  const s=c.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=.5;s.loopEnd=2;
  const g=c.createGain(),t=c.currentTime,lvl=bandGain(f),end=t+BAND_PLAY_SECONDS;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl,t+.05);
- g.connect(master);s.connect(g);s.start(t,.5);s.stop(end);testNodes=s;testGain=g;
+ // Separate ears: the band goes into one input of a 2-channel merger; the other channel stays exactly zero
+ if(STORED.earMode==='separate'){const m=c.createChannelMerger(2);g.connect(m,0,STORED.ear==='left'?0:1);m.connect(master)}else g.connect(master);
+ s.connect(g);s.start(t,.5);s.stop(end);testNodes=s;testGain=g;
  s.onended=()=>{if(testNodes===s){testNodes=null;testGain=null;testBand=null;markPlaying()}}}
 function stopBand(){const n=testNodes,g=testGain;testNodes=null;testGain=null;testBand=null;
  try{if(g&&n){const t=ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.04);n.stop(t+.05)}else if(n)n.stop()}catch(e){}
@@ -199,15 +210,30 @@ function setBandSet(n,remap){const next=BAND_SETS[n];if(!next)return;const old=B
 document.getElementById('bandSet').value=String(S.bandSet);
 document.getElementById('bandSet').onchange=e=>setBandSet(+e.target.value,true);
 
+// ---- ear mode: Both ears / Separate ears (Left | Right) ----
+const copyAnswers=a=>earAnswers(JSON.parse(JSON.stringify(a)));
+function showAnswers(){stopBand();S=STORED.earMode==='separate'?STORED[STORED.ear]:STORED.both;BANDS=BAND_SETS[S.bandSet];
+ document.getElementById('bandSet').value=String(S.bandSet);
+ for(const b of document.querySelectorAll('[data-mode]'))b.classList.toggle('on',b.dataset.mode===STORED.earMode);
+ for(const b of document.querySelectorAll('[data-ear]'))b.classList.toggle('on',b.dataset.ear===STORED.ear);
+ document.getElementById('earRow').hidden=STORED.earMode!=='separate';renderBands();save()}
+function setEarMode(m){if(m===STORED.earMode)return;
+ // Both -> Separate copies the current answers to both ears; Separate -> Both uses the Left ear's answers
+ if(m==='separate'){STORED.left=copyAnswers(STORED.both);STORED.right=copyAnswers(STORED.both)}else STORED.both=copyAnswers(STORED.left);
+ STORED.earMode=m;showAnswers()}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setEarMode(b.dataset.mode);
+for(const b of document.querySelectorAll('[data-ear]'))b.onclick=()=>{STORED.ear=b.dataset.ear;showAnswers()};
+
 // ---- result JSON (Hearing Range Remapper profile format; loads with its Load button) ----
 const out=document.getElementById('profileJson'),copyMsg=document.getElementById('copyMsg');
+const earJson=a=>({bandSet:a.bandSet,ratings:a.ratings,faintBoost:a.faintBoost});
 function updateJson(){out.value=JSON.stringify({app:'hearing-range-remapper',version:1,name:'hearing-test',saved:new Date().toISOString(),
- settings:{bandSet:S.bandSet,ratings:S.ratings,faintBoost:S.faintBoost}});copyMsg.textContent=''}
+ settings:STORED.earMode==='separate'?{earMode:'separate',ears:{left:earJson(STORED.left),right:earJson(STORED.right)}}:earJson(STORED.both)});copyMsg.textContent=''}
 document.getElementById('copyBtn').onclick=async()=>{
  try{await navigator.clipboard.writeText(out.value);copyMsg.textContent='Copied'}
  catch(e){out.focus();out.select();try{document.execCommand('copy');copyMsg.textContent='Copied'}catch(e2){copyMsg.textContent='Selected: press Ctrl+C / Cmd+C to copy'}}};
 
-renderBands();updateJson();
+showAnswers();
 </script>
 </body>
 </html>
